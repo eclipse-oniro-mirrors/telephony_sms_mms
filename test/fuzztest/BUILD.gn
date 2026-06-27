@@ -38,6 +38,9 @@ group("fuzztest") {
   deps += [ "smseventissue_fuzzer:fuzztest" ]
   deps += [ "textbasedsmsdelivery_fuzzer:fuzztest" ]
   deps += [ "wappushbuffer_fuzzer:fuzztest" ]
+  deps += [ "mmsdecodebuffer_fuzzer:fuzztest" ]
+  deps += [ "mmsencodebuffer_fuzzer:fuzztest" ]
+  deps += [ "gsmsmscommonutils_fuzzer:fuzztest" ]
   deps += [ "unittest_fuzzer:fuzztest" ]
   deps += [ "unittesttwo_fuzzer:fuzztest" ]
 }
