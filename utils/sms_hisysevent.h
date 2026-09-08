@@ -27,6 +27,7 @@ enum class SmsMmsMessageType {
     MMS_SHORT_MESSAGE,
     CELL_BROAD_CAST,
     WAP_PUSH,
+    EMC_RESCUE_MESSAGE,
 };
 
 class SmsHiSysEvent : public TelephonyHiSysEvent {

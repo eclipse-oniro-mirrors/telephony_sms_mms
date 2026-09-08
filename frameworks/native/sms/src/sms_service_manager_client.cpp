@@ -326,5 +326,14 @@ bool SmsServiceManagerClient::GetEncodeStringFunc(
     }
     return false;
 }
+
+bool SmsServiceManagerClient::SendEmcRescueMessage(int32_t remoteId, std::string &message)
+{
+    if (InitSmsServiceProxy()) {
+        std::lock_guard<std::mutex> lock(mmsMutex_);
+        return smsServiceInterface_->SendEmcRescueMessage(remoteId, message);
+    }
+    return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+}
 } // namespace Telephony
 } // namespace OHOS

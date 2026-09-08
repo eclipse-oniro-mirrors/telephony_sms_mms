@@ -817,6 +817,35 @@ bool SmsServiceProxy::GetEncodeStringFunc(
     return result;
 }
 
+int32_t SmsServiceProxy::SendEmcRescueMessage(int32_t remoteId, std::string &message)
+{
+    MessageParcel dataParcel;
+    MessageParcel replyParcel;
+    MessageOption option(MessageOption::TF_SYNC);
+    if (!dataParcel.WriteInterfaceToken(SmsServiceProxy::GetDescriptor())) {
+        TELEPHONY_LOGE("SendEmcRescueMessage with text WriteInterfaceToken is false");
+        return TELEPHONY_ERR_WRITE_DESCRIPTOR_TOKEN_FAIL;
+    }
+
+    dataParcel.WriteInt32(remoteId);
+    dataParcel.WriteString(message);
+
+    sptr<IRemoteObject> remote = Remote();
+    if (remote == nullptr) {
+        TELEPHONY_LOGE("SendEmcRescueMessage with text Remote is null");
+        return TELEPHONY_ERR_IPC_CONNECT_STUB_FAIL;
+    }
+
+    int32_t errCode = remote->SendRequest(
+        static_cast<int32_t>(SmsServiceInterfaceCode::SEND_EMC_RESCUE_MESSAGE), dataParcel, replyParcel, option);
+    result = replyParcel.ReadBool();
+    if (errCode != TELEPHONY_SUCCESS) {
+        TELEPHONY_LOGE("SendEmcRescueMessage failed, errcode:%{public}d", errCode);
+        return errCode;
+    }
+    return replyParcel.ReadInt32();
+}
+
 bool SmsServiceDeathRecipient::gotDeathRecipient_ = false;
 
 bool SmsServiceDeathRecipient::GotDeathRecipient()

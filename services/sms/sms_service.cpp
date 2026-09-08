@@ -32,6 +32,7 @@
 #include "telephony_permission.h"
 #include "text_coder.h"
 #include "base64.h"
+#include "radio_event.h"
 
 namespace OHOS {
 namespace Telephony {
@@ -980,6 +981,20 @@ int32_t SmsService::DownloadMms(int32_t slotId, const std::u16string &mmsc, std:
         return ret;
     }
 }
+
+int32_t SmsService::SendEmcRescueMessage(int32_t remoteId, std::string &message)
+{
+    if (!TelephonyPermission::CheckCallerIsSystemApp()) {
+        TELEPHONY_LOGE("Non-system applications use system APIs!");
+        return TELEPHONY_ERR_ILLEGAL_USE_OF_SYSTEM_API;
+    }
+    CoreManagerInner::GetInstance().SendEmcRescueMessage(
+        RadioEvent::RADIO_SEND_EMC_RESCUE_MSG, remoteId, message, nullptr);
+    int32_t slotId = GetDefaultSmsSlotId();
+    SmsHiSysEvent::WriteSmsSendBehaviorEvent(slotId, SmsMmsMessageType::EMC_RESCUE_MESSAGE);
+    return TELEPHONY_ERR_SUCCESS;
+}
+
 
 int32_t SmsService::OnRilAdapterHostDied(int32_t slotId)
 {

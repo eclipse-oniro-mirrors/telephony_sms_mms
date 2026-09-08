@@ -74,6 +74,8 @@ private:
     void CreateRunningLockInner();
     void HandleRunningLockTimeoutEvent(const AppExecFwk::InnerEvent::Pointer &event);
     void HandleSmsEvent(const AppExecFwk::InnerEvent::Pointer &event);
+    void HandleEmcRescueSmsEvent(const AppExecFwk::InnerEvent::Pointer &event);
+    void PublicNewEmcRescueMessageCommonEvent(int32_t remoteId, const std::string &message);
 
 #ifdef BASE_POWER_IMPROVEMENT_FEATURE
     void HandleSmsReply();

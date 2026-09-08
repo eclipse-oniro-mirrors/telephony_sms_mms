@@ -49,6 +49,11 @@ constexpr int32_t INVALID_PORT = -1;
 constexpr int32_t MIN_PORT = 0;
 constexpr int32_t MAX_PORT = 0xffff;
 constexpr int32_t CB_RANGE_LIST_MAX_SIZE = 256;
+constexpr int16_t ARRAY_INDEX_FIRST = 0;
+constexpr int16_t ARRAY_INDEX_SECOND = 1;
+constexpr int16_t ARRAY_INDEX_THIRD = 2;
+constexpr int16_t DATA_LENGTH_ONE = 1;
+constexpr int16_t EMERGENCY_RESCUE_MSG_MAX_LEN = 280;
 
 enum class ShortMessageClass {
     /** Indicates an unknown type. */
@@ -207,6 +212,12 @@ struct SplitMessageContext : BaseContext {
     std::string content = "";
     std::vector<std::u16string> messageArray;
 };
+
+struct EmergRescueMsgAsyncContext : BaseContext {
+    int32_t remoteId = 0;
+    std::string message = "";
+    int32_t result = -1;
+}
 
 struct GetSmsSegmentsInfoContext : BaseContext {
     int32_t slotId = DEFAULT_SIM_SLOT_ID;

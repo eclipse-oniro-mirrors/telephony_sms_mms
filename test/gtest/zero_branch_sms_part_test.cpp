@@ -280,6 +280,25 @@ HWTEST_F(BranchSmsPartTest, SmsInterfaceStub_0004, Function | MediumTest | Level
     DelayedSingleton<SmsService>::GetInstance()->OnSetCBConfigList(cbConfigListMessage, replyParcel, option);
     EXPECT_GE(replyParcel.ReadInt32(), 111);
 }
+
+/**
+ * @tc.number   Telephony_SmsMmsGtest_SmsInterfaceStub_0005
+ * @tc.name     Test SmsInterfaceStub
+ * @tc.desc     Function test
+ */
+HWTEST_F(BranchSmsPartTest, SmsInterfaceStub_0005, Function | MediumTest | Level1)
+{
+    MessageParcel emcRescueMessage;
+    MessageParcel replyParcel;
+    MessageOption option(MessageOption::TF_SYNC);
+    emcRescueMessage.WriteInt32(1);
+    emcRescueMessage.WriteString(TEST_SOURCE_DATA);
+    DelayedSingleton<SmsService>::GetInstance()->OnSendEmcRescueMessage(
+        emcRescueMessage, replyParcel, option);
+    int32_t result = replyParcel.ReadInt32();
+    EXPECT_GE(result, 0);
+}
+
 /**
  * @tc.number   Telephony_SmsMmsGtest_SmsInterfaceManager_0001
  * @tc.name     Test SmsInterfaceManager

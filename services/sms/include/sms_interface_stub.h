@@ -74,6 +74,7 @@ private:
 
     void OnSendMms(MessageParcel &data, MessageParcel &reply, MessageOption &option);
     void OnDownloadMms(MessageParcel &data, MessageParcel &reply, MessageOption &option);
+    void OnSendEmcRescueMessage(MessageParcel &data, MessageParcel &reply, MessageOption &option);
 
     void RegisterServiceCode();
     std::map<uint32_t, std::shared_ptr<SmsInterfaceManager>> slotSmsInterfaceManagerMap_;

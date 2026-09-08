@@ -44,6 +44,8 @@ public:
         napi_env env, const napi_value parameters[], size_t parameterCount);
     static int32_t MatchSendMessageParameters(
         napi_env env, napi_value parameters[], size_t parameterCount);
+    static bool MatchEmergencyRescueMsgParameter(
+        napi_env env, napi_value parameters[], size_t parameterCount);
 };
 } // namespace Telephony
 } // namespace OHOS

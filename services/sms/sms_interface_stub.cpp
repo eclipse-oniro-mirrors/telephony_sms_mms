@@ -94,6 +94,8 @@ void SmsInterfaceStub::RegisterServiceCode()
         MessageParcel &reply, MessageOption &option) { OnSendMms(data, reply, option); };
     memberFuncMap_[SmsServiceInterfaceCode::DOWNLOAD_MMS] = [this](MessageParcel &data,
         MessageParcel &reply, MessageOption &option) { OnDownloadMms(data, reply, option); };
+    memberFuncMap_[SmsServiceInterfaceCode::SEND_EMC_RESCUE_MESSAGE] = [this](MessageParcel &data,
+        MessageParcel &reply, MessageOption &option) { OnSendEmcRescueMessage(data, reply, option); };
 }
 
 SmsInterfaceStub::~SmsInterfaceStub()
@@ -624,6 +626,19 @@ void SmsInterfaceStub::OnDownloadMms(MessageParcel &data, MessageParcel &reply, 
     }
     reply.WriteString16(mmsData);
     TELEPHONY_LOGI("SmsInterfaceStub::OnDownloadMms dbUrls:%{public}s", StringUtils::ToUtf8(mmsData).c_str());
+}
+
+void SmsInterfaceStub::OnSendEmcRescueMessage(MessageParcel &data, MessageParcel &reply, MessageOption &option)
+{
+    TELEPHONY_LOGI("OnSendEmcRescueMessage enter");
+    int32_t remoteId = data.ReadInt32();
+    std::string message = data.ReadString();
+
+    int32_t result = SendEmcRescueMessage(remoteId, message);
+    if (!reply.WriteInt32(result)) {
+        TELEPHONY_LOGE("SmsInterfaceStub::OnSendEmcRescueMessage write reply failed");
+        return;
+    }
 }
 
 int SmsInterfaceStub::OnRemoteRequest(

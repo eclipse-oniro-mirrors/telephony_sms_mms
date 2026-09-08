@@ -342,6 +342,15 @@ public:
     int32_t DownloadMms(int32_t slotId, const std::u16string &mmsc, std::u16string &data, const std::u16string &ua,
         const std::u16string &uaprof);
 
+    /**
+     * @brief send emergency rescue short message
+     *
+     * @param remoteId Indicates the destination device id
+     * @param message Indicates emergency rescue short message
+     * @return Returns {@code 0} if send message success
+     */
+    int32_t SendEmcRescueMessage(int32_t remoteId, std::string &message);
+
 private:
     std::mutex mutex_;
     std::mutex mmsMutex_;

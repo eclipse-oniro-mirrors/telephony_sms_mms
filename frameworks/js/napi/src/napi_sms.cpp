@@ -289,6 +289,95 @@ static napi_value SendMessage(napi_env env, napi_callback_info info)
     return NapiUtil::CreateUndefined(env);
 }
 
+static void NativeSendEmcRescueMessage(napi_env env, void *data)
+{
+    if (!IsParamValid(env, data)) {
+        return;
+    }
+    auto asyncContext = (EmergRescueMsgAsyncContext *)data;
+    asyncContext->result = -1;
+    asyncContext->errorCode = Singleton<SmsServiceManagerClient>::GetInstance().SendEmcRescueMessage(
+        asyncContext->remoteId, asyncContext->message);
+    if (asyncContext->errorCode == TELEPHONY_ERR_SUCCESS) {
+        asyncContext->resolved = true;
+        asyncContext->result = 0;
+    }
+}
+
+static void NativeSendEmcRescueMessageCallBack(napi_env env, napi_status status, void *data)
+{
+    if (!IsParamValid(env, data)) {
+        return;
+    }
+    auto asyncContext = (EmergRescueMsgAsyncContext *)data;
+    if (asyncContext->callbackRef != nullptr) {
+        napi_value callbackValue[2] = { 0 };
+        if (asyncContext->resolved == true) {
+            callbackValue[0] = NapiUtil::CreateUndefined(env);
+            napi_create_int32(env, asyncContext->result, &callbackValue[1]);
+        } else {
+            JsError error = NapiUtil::ConverErrorMessageForJs(asyncContext->errorCode);
+            callbackValue[0] = NapiUtil::CreateErrorMessageWithErrorCode(env, error.errorMessage, error.errorCode);
+            callbackValue[1] = NapiUtil::CreateUndefined(env);
+        }
+        napi_value callback = nullptr;
+        napi_get_reference_value(env, asyncContext->callbackRef, &callback);
+        napi_value result = nullptr;
+        napi_status ret = napi_call_function(env, nullptr, std::size(callbackValue), callbackValue, &result);
+        TELEPHONY_LOGI("NativeSendEmcRescueMessageCallBack callback result = %{public}d", ret);
+        napi_delete_reference(env, asyncContext->callbackRef);
+    } else if (asyncContext->deferred != nullptr) {
+        if (asyncContext->resolved == true) {
+            napi_value promiseValue = nullptr;
+            napi_create_int32(env, asyncContext->result, &promiseValue);
+            napi_status ret = napi_resolve_deferred(env, asyncContext->deferred, promiseValue);
+            TELEPHONY_LOGI("NativeSendEmcRescueMessageCallBack promise successful result = %{public}d", ret);
+        } else {
+            JsError error = NapiUtil::ConverErrorMessageForJs(asyncContext->errorCode);
+            napi_status ret = napi_reject_deferred(env, asyncContext->deferred,
+                NapiUtil::CreateErrorMessageWithErrorCode(env, error.errorMessage, error.errorCode));
+            TELEPHONY_LOGI("NativeSendEmcRescueMessageCallBack promise failed result = %{public}d", ret);
+        }
+    }
+    napi_delete_async_work(env, asyncContext->work);
+    delete asyncContext;
+    asyncContext = nullptr;
+}
+
+static napi_value SendEmcRescueMessage(napi_env env, napi_callback_info info)
+{
+    size_t parameterCount = THREE_PARAMETERS;
+    napi_value parameter[THREE_PARAMETERS] = { 0 };
+    napi_value thisVar = nullptr;
+    void *data = nullptr;
+
+    napi_get_cb_info(env, info, &parameterCount, parameter, &thisVar, &data);
+
+    if (!NapiSmsUtil::MatchEmergencyRescueMsgParameter(env, parameters, parameterCount)) {
+        TELEPHONY_LOGE("SendEmcRescueMessage MatchParameter failed.");
+        NapiUtil::ThrowParameterError(env);
+        return nullptr;
+    }
+
+    auto asyncContext = std::make_shared<EmergRescueMsgAsyncContext>().release();
+    if (asyncContext == nullptr) {
+        TELEPHONY_LOGE("SendEmcRescueMessage is nullptr.");
+        NapiUtil::ThrowParameterError(env);
+        return nullptr;
+    }
+
+    char tmpStr[EMERGENCY_RESCUE_MSG_MAX_LEN + 1] = {0};
+    size_t strLen = 0;
+    napi_get_value_int32(env, parameter[ARRAY_INDEX_FIRST], &asyncContext->remoteId);
+    napi_get_value_string_utf8(env, parameter[ARRAY_INDEX_SECOND], tmpStr, EMERGENCY_RESCUE_MSG_MAX_LEN, &strLen);
+    std::string tmpMessage(tmpStr, strLen);
+    asyncContext->message = tmpMessage;
+    napi_create_reference(env, parameter[ARRAY_INDEX_THIRD], DATA_LENGTH_ONE, &(asyncContext->callbackRef));
+    napi_value result = NapiUtil::HandleAsyncWork(env, asyncContext, "SendEmcRescueMessage",
+        NativeSendEmcRescueMessage, NativeSendEmcRescueMessageCallBack);
+    return result;
+}
+
 static napi_value SendShortMessage(napi_env env, napi_callback_info info)
 {
     size_t parameterCount = TWO_PARAMETERS;
@@ -1982,6 +2071,7 @@ napi_value DeclareSmsInterface(napi_env env, napi_value exports)
         DECLARE_NAPI_WRITABLE_FUNCTION("sendMms", NapiSendRecvMms::SendMms),
         DECLARE_NAPI_WRITABLE_FUNCTION("downloadMms", NapiSendRecvMms::DownloadMms),
         DECLARE_NAPI_WRITABLE_FUNCTION("getSmsShortCodeType", GetSmsShortCodeType),
+        DECLARE_NAPI_WRITABLE_FUNCTION("sendEmergencyRescueMessage", SendEmcRescueMessage),
     };
     NAPI_CALL(env, napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc));
     return exports;
