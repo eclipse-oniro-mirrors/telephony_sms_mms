@@ -15,8 +15,6 @@
 
 #include "mmsdecodebuffer_fuzzer.h"
 
-#define private public
-#define protected public
 #include "mms_decode_buffer.h"
 #include "sms_constants_utils.h"
 #include "securec.h"
@@ -24,6 +22,17 @@
 
 using namespace OHOS::Telephony;
 namespace OHOS {
+namespace {
+// Pointer offsets used by the pointer-management failure paths
+constexpr uint32_t POINTER_OVERFLOW_OFFSET = 100;
+constexpr uint32_t POINTER_MARK_POSITION = 5;
+constexpr uint32_t POINTER_TEST_OFFSET = 10;
+
+// Read length requested against the empty buffer
+constexpr uint32_t EMPTY_BUFFER_READ_LEN = 10;
+
+// Maximum number of fuzz bytes passed to the CharIsToken loop
+constexpr size_t CHAR_TOKEN_CHECK_MAX_LEN = 128;
 
 void TestReadDataBuffer(MmsDecodeBuffer &decodeBuffer, uint32_t dataSize)
 {
@@ -84,7 +93,7 @@ void TestPointerManagement(MmsDecodeBuffer &decodeBuffer, uint32_t dataSize)
 
     // Test IncreasePointer failure path (offset too large)
     decodeBuffer.curPosition_ = 0;
-    decodeBuffer.IncreasePointer(dataSize + 100);
+    decodeBuffer.IncreasePointer(dataSize + POINTER_OVERFLOW_OFFSET);
 
     // Test DecreasePointer success path
     decodeBuffer.curPosition_ = offset;
@@ -95,10 +104,10 @@ void TestPointerManagement(MmsDecodeBuffer &decodeBuffer, uint32_t dataSize)
     decodeBuffer.DecreasePointer(1);
 
     // Test MarkPosition and UnMarkPosition
-    decodeBuffer.curPosition_ = 5;
+    decodeBuffer.curPosition_ = POINTER_MARK_POSITION;
     decodeBuffer.savePosition_ = 0;
     decodeBuffer.MarkPosition();
-    decodeBuffer.curPosition_ = 10;
+    decodeBuffer.curPosition_ = POINTER_TEST_OFFSET;
     decodeBuffer.UnMarkPosition();
 }
 
@@ -217,7 +226,7 @@ void TestCharIsTokenStatic(const uint8_t *data, size_t size)
     // Token chars (33-126, excl specials) -> true
     // Non-token chars -> false
     // Special chars ( " ( ) , / : ; < = > ? @ [ \ ] { } ) -> false
-    size_t loopCount = (size > 128) ? 128 : size;
+    size_t loopCount = (size > CHAR_TOKEN_CHECK_MAX_LEN) ? CHAR_TOKEN_CHECK_MAX_LEN : size;
     for (size_t i = 0; i < loopCount; i++) {
         MmsDecodeBuffer::CharIsToken(data[i]);
     }
@@ -231,61 +240,65 @@ void TestCharIsTokenStatic(const uint8_t *data, size_t size)
     MmsDecodeBuffer::CharIsToken(0x7F);   // above maxToken (126) - DEL
 }
 
+void TestCharIsTokenBoundaryValues()
+{
+    // Test static method CharIsToken with all boundary values
+    MmsDecodeBuffer::CharIsToken(0x00);
+    MmsDecodeBuffer::CharIsToken(0x20);
+    MmsDecodeBuffer::CharIsToken(0x21);
+    MmsDecodeBuffer::CharIsToken(0x22);
+    MmsDecodeBuffer::CharIsToken(0x7E);
+    MmsDecodeBuffer::CharIsToken(0x7F);
+}
+
+void TestEmptyDecodeBufferMethods()
+{
+    // Test empty buffer - all decode methods should handle gracefully
+    MmsDecodeBuffer emptyBuffer;
+    uint8_t byteVal = 0;
+    emptyBuffer.PeekOneByte(byteVal);
+    emptyBuffer.GetOneByte(byteVal);
+
+    uint32_t uintVar = 0;
+    uint32_t count = 0;
+    emptyBuffer.DecodeUintvar(uintVar, count);
+
+    uint8_t shortLen = 0;
+    emptyBuffer.DecodeShortLength(shortLen);
+
+    uint32_t valueLength = 0;
+    emptyBuffer.DecodeValueLength(valueLength);
+    emptyBuffer.DecodeValueLengthReturnLen(valueLength, count);
+
+    std::string str;
+    uint32_t len = 0;
+    emptyBuffer.DecodeText(str, len);
+    emptyBuffer.DecodeTokenText(str, len);
+    emptyBuffer.DecodeQuotedText(str, len);
+
+    uint64_t longVal = 0;
+    emptyBuffer.DecodeShortInteger(shortLen);
+    emptyBuffer.DecodeLongInteger(longVal);
+    emptyBuffer.DecodeInteger(longVal);
+
+    emptyBuffer.DecodeIsString();
+    emptyBuffer.DecodeIsShortInt();
+    emptyBuffer.DecodeIsValueLength();
+
+    emptyBuffer.IncreasePointer(POINTER_TEST_OFFSET);
+    emptyBuffer.DecreasePointer(POINTER_MARK_POSITION);
+    emptyBuffer.MarkPosition();
+    emptyBuffer.UnMarkPosition();
+
+    emptyBuffer.ReadDataBuffer(0);
+    emptyBuffer.ReadDataBuffer(0, EMPTY_BUFFER_READ_LEN);
+}
+
 void DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
 {
     // ===== Baseline tests: always run, even with empty data =====
-
-    // Test static method CharIsToken with all boundary values
-    {
-        MmsDecodeBuffer::CharIsToken(0x00);
-        MmsDecodeBuffer::CharIsToken(0x20);
-        MmsDecodeBuffer::CharIsToken(0x21);
-        MmsDecodeBuffer::CharIsToken(0x22);
-        MmsDecodeBuffer::CharIsToken(0x7E);
-        MmsDecodeBuffer::CharIsToken(0x7F);
-    }
-
-    // Test empty buffer - all decode methods should handle gracefully
-    {
-        MmsDecodeBuffer emptyBuffer;
-        uint8_t byteVal = 0;
-        emptyBuffer.PeekOneByte(byteVal);
-        emptyBuffer.GetOneByte(byteVal);
-
-        uint32_t uintVar = 0;
-        uint32_t count = 0;
-        emptyBuffer.DecodeUintvar(uintVar, count);
-
-        uint8_t shortLen = 0;
-        emptyBuffer.DecodeShortLength(shortLen);
-
-        uint32_t valueLength = 0;
-        emptyBuffer.DecodeValueLength(valueLength);
-        emptyBuffer.DecodeValueLengthReturnLen(valueLength, count);
-
-        std::string str;
-        uint32_t len = 0;
-        emptyBuffer.DecodeText(str, len);
-        emptyBuffer.DecodeTokenText(str, len);
-        emptyBuffer.DecodeQuotedText(str, len);
-
-        uint64_t longVal = 0;
-        emptyBuffer.DecodeShortInteger(shortLen);
-        emptyBuffer.DecodeLongInteger(longVal);
-        emptyBuffer.DecodeInteger(longVal);
-
-        emptyBuffer.DecodeIsString();
-        emptyBuffer.DecodeIsShortInt();
-        emptyBuffer.DecodeIsValueLength();
-
-        emptyBuffer.IncreasePointer(10);
-        emptyBuffer.DecreasePointer(5);
-        emptyBuffer.MarkPosition();
-        emptyBuffer.UnMarkPosition();
-
-        emptyBuffer.ReadDataBuffer(0);
-        emptyBuffer.ReadDataBuffer(0, 10);
-    }
+    TestCharIsTokenBoundaryValues();
+    TestEmptyDecodeBufferMethods();
 
     // ===== Fuzz-data-dependent tests: only if data is available =====
     if (data == nullptr || size == 0) {
@@ -344,6 +357,7 @@ void DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
     // 10. CharIsToken with fuzz data
     TestCharIsTokenStatic(data, size);
 }
+} // namespace
 } // namespace OHOS
 
 /* Fuzzer entry point */

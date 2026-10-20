@@ -53,6 +53,7 @@ ohos_fuzztest("GsmsmscommonutilsFuzzTest") {
     "-O0",
     "-Wno-unused-variable",
     "-fno-omit-frame-pointer",
+    "-Dprivate=public",
   ]
 
   sources = [
