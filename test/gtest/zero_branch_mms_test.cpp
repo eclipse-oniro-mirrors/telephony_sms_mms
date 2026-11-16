@@ -79,7 +79,7 @@ constexpr const char *SRC_STR = "123";
 constexpr const char *BEGIN_STR = "01";
 constexpr const char *END_STR = "FF";
 const char PDU_COUNT = 10;
-const char INPUT_INTEGER = 128;
+const char INPUT_INTEGER = static_cast<char>(128);
 const std::string VNET_MMSC = "http://mmsc.vnet.mobi";
 } // namespace
 
@@ -510,12 +510,12 @@ HWTEST_F(BranchMmsTest, SmsWapPushHandler_0002, Function | MediumTest | Level1)
     EXPECT_FALSE(smsWapPushHandler->DecodeXWapApplicationField(decodeBuffer, appId));
     appId = TEST_PATH;
     decodeBuffer.curPosition_ = 0;
-    decodeBuffer.pduBuffer_[0] = VALUE_AF;
+    decodeBuffer.pduBuffer_[0] = static_cast<char>(VALUE_AF);
     EXPECT_TRUE(smsWapPushHandler->DecodeXWapApplicationField(decodeBuffer, appId));
 
     appId = TEST_PATH;
     decodeBuffer.curPosition_ = 0;
-    decodeBuffer.pduBuffer_[0] = VALUE_AF;
+    decodeBuffer.pduBuffer_[0] = static_cast<char>(VALUE_AF);
     EXPECT_TRUE(smsWapPushHandler->DecodeXWapApplicationValue(decodeBuffer, appId));
     appId = TEST_PATH;
     decodeBuffer.curPosition_ = 0;

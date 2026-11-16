@@ -323,7 +323,7 @@ HWTEST_F(SmsGsmTest, GsmUserDataDecode_001, Function | MediumTest | Level1)
     uint8_t fillBits = 0;
     EXPECT_FALSE(decode.DecodeGsmHeadPdu(buffer, false, nullptr, &tpud, udl, fillBits));
     EXPECT_FALSE(decode.DecodeGsmHeadPdu(buffer, false, &userData, &tpud, udl, fillBits));
-    SmsReadBuffer buffer1(std::string(2, 161));
+    SmsReadBuffer buffer1(std::string(2, static_cast<char>(161)));
     EXPECT_FALSE(decode.DecodeGsmHeadPdu(buffer1, false, &userData, &tpud, udl, fillBits));
 
     EXPECT_FALSE(decode.DecodeGsmHeadPduPartData(buffer, false, &userData, udl, fillBits));
@@ -335,11 +335,11 @@ HWTEST_F(SmsGsmTest, GsmUserDataDecode_001, Function | MediumTest | Level1)
 
     EXPECT_FALSE(decode.Decode8bitPdu(buffer, false, nullptr, &tpud));
     EXPECT_FALSE(decode.Decode8bitPdu(buffer, false, &userData, &tpud));
-    SmsReadBuffer buffer2(std::string(2, 141));
+    SmsReadBuffer buffer2(std::string(2, static_cast<char>(141)));
     EXPECT_FALSE(decode.Decode8bitPdu(buffer2, false, &userData, &tpud));
 
     EXPECT_FALSE(decode.DecodeUcs2Pdu(buffer, false, nullptr, &tpud));
-    SmsReadBuffer buffer3(std::string(2, 141));
+    SmsReadBuffer buffer3(std::string(2, static_cast<char>(141)));
     EXPECT_FALSE(decode.DecodeUcs2Pdu(buffer3, false, &userData, &tpud));
 
     EXPECT_FALSE(decode.DecodeUcs2PduPartData(buffer, false, &userData, udl, fillBits));
