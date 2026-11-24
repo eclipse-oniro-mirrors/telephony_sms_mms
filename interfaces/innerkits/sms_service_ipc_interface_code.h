@@ -158,7 +158,7 @@ enum class SmsServiceInterfaceCode {
     /**
      * Send emergency rescue message.
      */
-    SEND_EMC_RESCUE_MESSAGE, 
+    SEND_EMC_RESCUE_MESSAGE,
 };
 } // namespace Telephony
 } // namespace OHOS
