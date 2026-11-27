@@ -57,6 +57,7 @@
                 "napi",
                 "netmanager_base",
                 "netstack",
+                "node",
                 "os_account",
                 "power_manager",
                 "resource_management",
@@ -64,7 +65,8 @@
                 "safwk",
                 "samgr",
                 "protobuf",
-                "telephony_data"
+                "telephony_data",
+                "taihe_ffi_gen"
             ],
             "third_party": [
             ]
@@ -105,4 +107,3 @@
         }
     }
 }
-

@@ -132,16 +132,14 @@ bool GsmCbCodec::PduAnalysis(const std::vector<unsigned char> &pdu)
         TELEPHONY_LOGE("pdu size over max.");
         return false;
     }
-
+    if (decodeResult && cbHeader_->bEtwsMessage && cbHeader_->cbEtwsType == ETWS_PRIMARY) {
+        // refer to 3GPP TS 23.041 9.4.1.3: the security information after the 6 octet header is optional and not text
+        return true;
+    }
     if (!decodeResult || cbPduBuffer_->GetCurPosition() >= pdu.size()) {
         TELEPHONY_LOGE("CB decode head fail.");
         return false;
     }
-    if (cbHeader_->bEtwsMessage && cbHeader_->cbEtwsType == ETWS_PRIMARY) {
-        PduAfterDiscardNullBlock(pdu);
-        return gsmCodec->DecodeEtwsMsg();
-    }
-
     if (cbHeader_->cbNetType == GSM_NET_CB) {
         PduAfterDiscardNullBlock(pdu);
         decodeResult = gsmCodec->Decode2gCbMsg();
@@ -166,7 +164,7 @@ void GsmCbCodec::PduAfterDiscardNullBlock(const std::vector<unsigned char> &pdu)
 
 bool GsmCbCodec::ParamsCheck(const std::vector<unsigned char> &pdu)
 {
-    if (pdu.size() == 0 && pdu.size() > MAX_CB_MSG_LEN) {
+    if (pdu.size() == 0 || pdu.size() > MAX_CB_MSG_LEN) {
         TELEPHONY_LOGE("pdu data error.");
         return false;
     }
@@ -350,6 +348,21 @@ void GsmCbCodec::DecodeGeneralDcs(const uint8_t dcsData, GsmCbMsgDcs &dcs) const
     }
 }
 
+namespace {
+/**
+ * refer to 3GPP TS 23.038 5: bits 3..2 of DCS 1001 xxxx give the alphabet of a message with user data header,
+ * the reserved value is treated as the GSM 7 bit default alphabet
+ */
+uint8_t DecodeUdhAlphabet(uint8_t dcsData)
+{
+    uint8_t alphabet = static_cast<uint8_t>((dcsData & HEX_VALUE_0C) >> HEX_VALUE_02);
+    if (alphabet > DATA_CODING_UCS2) {
+        return static_cast<uint8_t>(DATA_CODING_7BIT);
+    }
+    return alphabet;
+}
+} // namespace
+
 /**
  *  refer to 3GPP TS 23.038 V4.3.0 6 section
  */
@@ -386,7 +399,7 @@ void GsmCbCodec::DecodeCbMsgDCS(const uint8_t dcsData, const unsigned short iosD
         case HEX_VALUE_09:
             dcs.bUDH = true;
             dcs.classType = dcsData & HEX_VALUE_03;
-            dcs.codingScheme = (dcsData & HEX_VALUE_0C) >> HEX_VALUE_02;
+            dcs.codingScheme = DecodeUdhAlphabet(dcsData);
             break;
         case HEX_VALUE_0E:
             dcs.codingGroup = SMS_CBMSG_CODGRP_WAP;
@@ -503,13 +516,26 @@ bool GsmCbCodec::GetWarningType(uint16_t &type) const
     }
     if (TELEPHONY_EXT_WRAPPER.getCustEtwsType_  != nullptr) {
         TELEPHONY_LOGI("GetWarningType getCustEtwsType_  not null");
+        // a channel the vendor does not customize must fall through to the protocol rules below,
+        // whatever value the caller passed in
+        type = OTHER_TYPE;
         TELEPHONY_EXT_WRAPPER.getCustEtwsType_(cbHeader_->msgId, type);
         if (type != OTHER_TYPE) {
             TELEPHONY_LOGI("getCustEtwsType_ type not OTHER_TYPE.");
             return true;
         }
     }
-    type = cbHeader_->msgId - ETWS_TYPE;
+    // refer to 3GPP TS 23.041 9.3.24: an ETWS primary notification carries its own Warning-Type
+    if (cbHeader_->bEtwsMessage && cbHeader_->cbEtwsType == ETWS_PRIMARY) {
+        type = cbHeader_->warningType;
+        return true;
+    }
+    // refer to 3GPP TS 23.041 9.4.1.2.2: the ETWS message identifiers 4352-4359 give the warning type
+    if ((cbHeader_->msgId & ETWS_TYPE_MASK) == ETWS_TYPE) {
+        type = static_cast<uint16_t>(cbHeader_->msgId - ETWS_TYPE);
+    } else {
+        type = ETWS_WARNING_TYPE_UNKNOWN;
+    }
     return true;
 }
 
@@ -554,22 +580,38 @@ bool GsmCbCodec::IsCmasMessage(bool &cmas) const
 bool GsmCbCodec::IsEtwsEmergencyUserAlert(bool &alert) const
 {
     uint16_t serial = 0;
-    if (!GetSerialNum(serial)) {
+    if (cbHeader_ == nullptr || !GetSerialNum(serial)) {
         TELEPHONY_LOGE("Get serial num fail.");
         return false;
     }
-    alert = ((serial & EMERGENCY_USER_ALERT) != 0);
+    // refer to 3GPP TS 23.041 9.3.24: an ETWS primary notification carries the flag in its Warning-Type
+    if (cbHeader_->bEtwsMessage && cbHeader_->cbEtwsType == ETWS_PRIMARY) {
+        alert = cbHeader_->bEtwsEmergencyUserAlert;
+        return true;
+    }
+    // refer to 3GPP TS 23.041 9.4.1.2.1: other ETWS messages carry the flag in the serial number
+    bool etws = false;
+    IsEtwsMessage(etws);
+    alert = etws && ((serial & EMERGENCY_USER_ALERT) != 0);
     return true;
 }
 
 bool GsmCbCodec::IsEtwsPopupAlert(bool &alert) const
 {
     uint16_t serial = 0;
-    if (!GetSerialNum(serial)) {
+    if (cbHeader_ == nullptr || !GetSerialNum(serial)) {
         TELEPHONY_LOGE("Get serial num fail.");
         return false;
     }
-    alert = ((serial & ETWS_POPUP) != 0);
+    // refer to 3GPP TS 23.041 9.3.24: an ETWS primary notification carries the flag in its Warning-Type
+    if (cbHeader_->bEtwsMessage && cbHeader_->cbEtwsType == ETWS_PRIMARY) {
+        alert = cbHeader_->bEtwsPopup;
+        return true;
+    }
+    // refer to 3GPP TS 23.041 9.4.1.2.1: other ETWS messages carry the flag in the serial number
+    bool etws = false;
+    IsEtwsMessage(etws);
+    alert = etws && ((serial & ETWS_POPUP) != 0);
     return true;
 }
 
@@ -752,6 +794,84 @@ bool GsmCbCodec::GetReceiveTime(int64_t &receiveTime) const
         TELEPHONY_LOGI("receiveTime = 0");
         time_t recvTime = time(NULL);
         receiveTime = static_cast<int64_t>(recvTime);
+    }
+    return true;
+}
+
+const std::unordered_map<uint8_t, std::string> &GsmCbCodec::GetGsm7BitLangMap()
+{
+    static const std::unordered_map<uint8_t, std::string> langMap = {
+        { CB_LANG_GERMAN, "de" },
+        { CB_LANG_ENGLISH, "en" },
+        { CB_LANG_ITALIAN, "it" },
+        { CB_LANG_FRENCH, "fr" },
+        { CB_LANG_SPANISH, "es" },
+        { CB_LANG_DUTCH, "nl" },
+        { CB_LANG_SWEDISH, "sv" },
+        { CB_LANG_DANISH, "da" },
+        { CB_LANG_PORTUGUESE, "pt" },
+        { CB_LANG_FINNISH, "fi" },
+        { CB_LANG_NORWEGIAN, "no" },
+        { CB_LANG_GREEK, "el" },
+        { CB_LANG_TURKISH, "tr" },
+        { CB_LANG_HUNGARIAN, "hu" },
+        { CB_LANG_POLISH, "pl" },
+        { CB_MSG_UNSPECIFIED, "" },
+    };
+    return langMap;
+}
+
+bool GsmCbCodec::GetCodingGroup(uint8_t &codingGroup) const
+{
+    if (cbHeader_ == nullptr) {
+        TELEPHONY_LOGE("cbHeader_ is nullptr");
+        return false;
+    }
+    codingGroup = (cbHeader_->dcs.rawData & HEX_VALUE_F0) >> HEX_VALUE_04;
+    return true;
+}
+
+bool GsmCbCodec::GetLanguageCode(std::string &languageCode) const
+{
+    languageCode = "";
+    if (cbHeader_ == nullptr) {
+        TELEPHONY_LOGE("cbHeader_ is nullptr");
+        return false;
+    }
+    uint8_t codingGroup = 0;
+    if (!GetCodingGroup(codingGroup)) {
+        return false;
+    }
+    const auto &langMap = GetGsm7BitLangMap();
+    switch (codingGroup) {
+        case SMS_CBMSG_DCS_CODGRP_GSM7_LANG:
+        case SMS_CBMSG_DCS_CODGRP_GSM7_LANG2:
+        case SMS_CBMSG_DCS_CODGRP_GSM7_LANG3: {
+            uint8_t langIdx = cbHeader_->dcs.langType & HEX_VALUE_0F;
+            auto it = langMap.find(langIdx);
+            if (it != langMap.end()) {
+                languageCode = it->second;
+            }
+            break;
+        }
+        case SMS_CBMSG_DCS_CODGRP_ISO639: {
+            // ISO 639 language code stored in iso639Lang[0..1] as GSM 7 bit chars
+            uint8_t ch0 = cbHeader_->dcs.iso639Lang[0];
+            uint8_t ch1 = cbHeader_->dcs.iso639Lang[1];
+            if (ch0 == 0 && ch1 == 0) {
+                break;
+            }
+            if (ch0 >= 'A' && ch0 <= 'Z') {
+                ch0 += 0x20;
+            }
+            if (ch1 >= 'A' && ch1 <= 'Z') {
+                ch1 += 0x20;
+            }
+            languageCode = std::string(1, static_cast<char>(ch0)) + static_cast<char>(ch1);
+            break;
+        }
+        default:
+            break;
     }
     return true;
 }

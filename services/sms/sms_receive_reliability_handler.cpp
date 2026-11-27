@@ -45,7 +45,7 @@ static constexpr int64_t ONE_DAY_TOTAL_SECONDS = 86400;
 static constexpr uint16_t MAX_TPDU_DATA_LEN = 255;
 static constexpr int32_t EXPIRE_DAYS_PARA_SIZE = 128;
 static constexpr const char *SMS_EXPIRE_DAYS = "const.telephony.sms.expire.days";
-static constexpr const char *DEFAULT_EXPIRE_DAYS = "7";
+static constexpr const char *DEFAULT_EXPIRE_DAYS = "3";
 static constexpr const char *SMS_PAGE_COUNT_INVALID = "0";
 static constexpr const char *SMS_BROADCAST_SLOTID_KEY = "slotId";
 static constexpr const char *SMS_BROADCAST_PDU_KEY = "pdus";
@@ -76,6 +76,17 @@ SmsReceiveReliabilityHandler::SmsReceiveReliabilityHandler(int32_t slotId) : slo
 
 SmsReceiveReliabilityHandler::~SmsReceiveReliabilityHandler() {}
 
+/*
+ * 3GPP TS 23.040 9.2.3.24.1 / 9.2.3.24.8: the reference number is allocated by each sender, so segments belong to
+ * the same concatenated message only when sender, reference number and maximum number of segments are all equal,
+ * the same key as SmsReceiveHandler::CombineMultiPageMessage uses.
+ */
+static bool IsSameConcatGroup(const SmsReceiveIndexer &first, const SmsReceiveIndexer &other)
+{
+    return (first.GetMsgRefId() == other.GetMsgRefId()) && (first.GetMsgCount() == other.GetMsgCount()) &&
+        (first.GetOriginatingAddress() == other.GetOriginatingAddress());
+}
+
 bool SmsReceiveReliabilityHandler::DeleteExpireSmsFromDB()
 {
     DataShare::DataSharePredicates predicates;
@@ -84,13 +95,14 @@ bool SmsReceiveReliabilityHandler::DeleteExpireSmsFromDB()
 
     std::string smsExpire = GetSmsExpire();
     if (!IsValidDecValue(smsExpire)) {
-        TELEPHONY_LOGE("system property telephony.sms.expire.days not decimal");
+        TELEPHONY_LOGE("system property telephony.sms.expire.days not decimal, raw value: %{public}s",
+            smsExpire.c_str());
         smsExpire = DEFAULT_EXPIRE_DAYS;
     }
     int64_t validityDuration = std::stoi(smsExpire) * ONE_DAY_TOTAL_SECONDS;
     int64_t deadlineTime = currentTime - validityDuration;
     if (deadlineTime <= 0) {
-        TELEPHONY_LOGE("deadlineTime is negative");
+        TELEPHONY_LOGE("deadlineTime is negative, check device time sync");
         return false;
     }
 
@@ -190,7 +202,7 @@ void SmsReceiveReliabilityHandler::GetWapPushUserDataMultipage(int32_t &smsPages
     userDataRaws->at(dbIndexers[place].GetMsgSeqId() - PDU_POS_OFFSET) = baseMessage->GetRawUserData();
 
     for (auto locate = dbIndexers.begin() + place + SMS_PAGE_INCREMENT; locate != dbIndexers.end();) {
-        if (dbIndexers[place].GetMsgRefId() != locate->GetMsgRefId()) {
+        if (!IsSameConcatGroup(dbIndexers[place], *locate)) {
             locate++;
             continue;
         }
@@ -282,7 +294,7 @@ void SmsReceiveReliabilityHandler::GetSmsUserDataMultipage(int32_t &smsPagesCoun
     pdus->at(dbIndexers[position].GetMsgSeqId() - PDU_POS_OFFSET) =
         StringUtils::StringToHex(dbIndexers[position].GetPdu());
     for (auto locate = dbIndexers.begin() + position + SMS_PAGE_INCREMENT; locate != dbIndexers.end();) {
-        if (dbIndexers[position].GetMsgRefId() != locate->GetMsgRefId()) {
+        if (!IsSameConcatGroup(dbIndexers[position], *locate)) {
             locate++;
             continue;
         }
@@ -313,7 +325,7 @@ void SmsReceiveReliabilityHandler::DeleteMessageFormDb(const uint16_t refId, con
     const int32_t msgCount, const std::string address)
 {
     if (refId == 0 && dataBaseId == 0) {
-        TELEPHONY_LOGE("DeleteMessageFormDb fail by refId error");
+        TELEPHONY_LOGE("DeleteMessageFormDb fail by refId error, msgCount=%{public}d", msgCount);
         return;
     }
     DataShare::DataSharePredicates predicates;
@@ -321,8 +333,12 @@ void SmsReceiveReliabilityHandler::DeleteMessageFormDb(const uint16_t refId, con
         ->And()
         ->EqualTo(SmsSubsection::SMS_SUBSECTION_ID, std::to_string(refId))
         ->And()
-        ->EqualTo(SmsSubsection::SIZE, std::to_string(msgCount));
-    DelayedSingleton<SmsPersistHelper>::GetInstance()->Delete(predicates);
+        ->EqualTo(SmsSubsection::SIZE, std::to_string(msgCount))
+        ->And()
+        ->EqualTo(SmsSubsection::SLOT_ID, std::to_string(slotId_));
+    bool ret = DelayedSingleton<SmsPersistHelper>::GetInstance()->Delete(predicates);
+    TELEPHONY_LOGI("DeleteMessageFormDb refId=%{public}d,dataBaseId=%{public}d,msgCount=%{public}d,result: %{public}d",
+        refId, dataBaseId, msgCount, ret);
 }
 
 void SmsReceiveReliabilityHandler::SendBroadcast(
