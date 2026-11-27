@@ -48,6 +48,8 @@ ohos_fuzztest("GsmsmscommonutilsFuzzTest") {
     "bounds_checking_function:libsec_shared",
     "c_utils:utils",
     "core_service:ffrt_mocked",
+    "core_service:libtel_common",
+    "core_service:tel_core_service_api",
     "hilog:libhilog",
     "safwk:system_ability_fwk",
   ]
