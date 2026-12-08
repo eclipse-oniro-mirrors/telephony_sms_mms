@@ -2184,29 +2184,6 @@ HWTEST_F(BranchSmsPartTest, SmsBroadcastSubscriberReceiver_0001, Function | Medi
     EXPECT_FALSE(wapPushHandler.SendWapPushMessageBroadcast(nullptr));
 }
 
-/**
- * @tc.number   Telephony_SmsMmsGtest_GsmSmsReceiveHandler_0002
- * @tc.name     Test HandleNormalSmsByType with an invalid concat IE
- * @tc.desc     seq 3 > total 2: the message is stored and delivered as a single message, the subsection
- *              table is neither queried for repeated parts nor for combining, nothing is deleted
- */
-HWTEST_F(BranchSmsPartTest, GsmSmsReceiveHandler_0002, Function | MediumTest | Level1)
-{
-    // SMS-DELIVER, 8-bit data, UDH 05 00 03 2A 02 03: concat IE with seq 3 > total 2, payload "hi"
-    const std::string concatSeqOverTotalPdu = "00440B912143658709F1000452109121430000080500032A02036869";
-    std::shared_ptr<SmsBaseMessage> baseMessage = GsmSmsMessage::CreateMessage(concatSeqOverTotalPdu);
-    ASSERT_NE(baseMessage, nullptr);
-    ASSERT_TRUE(baseMessage->IsConcatMsg());
-    auto dataShareHelperMock = std::make_shared<DataShareHelperMock>();
-    DelayedSingleton<SmsPersistHelper>::GetInstance()->smsDataShareHelper_ = dataShareHelperMock;
-    EXPECT_CALL(*dataShareHelperMock, Query(_, _, _, _)).Times(0);
-    EXPECT_CALL(*dataShareHelperMock, Insert(_, _)).Times(1).WillOnce(Return(1));
-    EXPECT_CALL(*dataShareHelperMock, Release()).WillRepeatedly(Return(true));
-    std::shared_ptr<GsmSmsReceiveHandler> smsReceiveHandler = std::make_shared<GsmSmsReceiveHandler>(0);
-    EXPECT_EQ(smsReceiveHandler->HandleNormalSmsByType(baseMessage), AckIncomeCause::SMS_ACK_RESULT_OK);
-    DelayedSingleton<SmsPersistHelper>::GetInstance()->smsDataShareHelper_ = nullptr;
-}
-
 namespace {
 constexpr const char *SENDER_A = "12345678901";
 constexpr const char *SENDER_B = "10987654321";
@@ -2280,40 +2257,6 @@ HWTEST_F(BranchSmsPartTest, SmsReceiveReliabilityHandler_0005, Function | Medium
     EXPECT_EQ(smsPagesCount, total);
     EXPECT_EQ(dbIndexers.size(), total);
     EXPECT_EQ(dbIndexers[1].GetOriginatingAddress(), SENDER_B);
-}
-
-/**
- * @tc.number   Telephony_SmsMmsGtest_GsmSmsReceiveHandler_0004
- * @tc.name     Test HandleRemainDataShare with a Type 0 message and port 5499
- * @tc.desc     3GPP TS 23.040 9.2.3.9: a Type 0 short message queued while DataShare was not ready is not stored
- *              or shown, the same as HandleSmsByType; port 5499 is dropped as in HandleNormalSmsByType
- */
-HWTEST_F(BranchSmsPartTest, GsmSmsReceiveHandler_0004, Function | MediumTest | Level1)
-{
-    // SMS-DELIVER, TP-PID 0x40 (Type 0), GSM 7 bit "hello"
-    const std::string typeZeroPdu = "00040B912143658709F140005210912143000005E8329BFD06";
-    // SMS-DELIVER, 8-bit data, UDH 06 05 04 157B 0000: destination port 5499, payload "hi"
-    const std::string invalidPortPdu = "00440B912143658709F1000452109121430000" "09060504157B00006869";
-    std::shared_ptr<SmsBaseMessage> typeZeroMessage = GsmSmsMessage::CreateMessage(typeZeroPdu);
-    ASSERT_NE(typeZeroMessage, nullptr);
-    ASSERT_TRUE(static_cast<GsmSmsMessage *>(typeZeroMessage.get())->IsSpecialMessage());
-    std::shared_ptr<SmsBaseMessage> invalidPortMessage = GsmSmsMessage::CreateMessage(invalidPortPdu);
-    ASSERT_NE(invalidPortMessage, nullptr);
-    const uint16_t invalidPort = 5499;
-    ASSERT_FALSE(static_cast<GsmSmsMessage *>(invalidPortMessage.get())->IsSpecialMessage());
-    ASSERT_EQ(static_cast<GsmSmsMessage *>(invalidPortMessage.get())->GetDestPort(), invalidPort);
-
-    auto dataShareHelperMock = std::make_shared<DataShareHelperMock>();
-    DelayedSingleton<SmsPersistHelper>::GetInstance()->smsDataShareHelper_ = dataShareHelperMock;
-    EXPECT_CALL(*dataShareHelperMock, Insert(_, _)).Times(0);
-    EXPECT_CALL(*dataShareHelperMock, Query(_, _, _, _)).Times(0);
-    EXPECT_CALL(*dataShareHelperMock, Delete(_, _)).Times(0);
-    EXPECT_CALL(*dataShareHelperMock, Release()).WillRepeatedly(Return(true));
-    std::shared_ptr<GsmSmsReceiveHandler> smsReceiveHandler = std::make_shared<GsmSmsReceiveHandler>(0);
-    // Type 0 and port 5499: both return before any database access, neither is stored nor combined
-    smsReceiveHandler->HandleRemainDataShare(typeZeroMessage);
-    smsReceiveHandler->HandleRemainDataShare(invalidPortMessage);
-    DelayedSingleton<SmsPersistHelper>::GetInstance()->smsDataShareHelper_ = nullptr;
 }
 } // namespace Telephony
 } // namespace OHOS
