@@ -193,6 +193,7 @@ public:
         const sptr<IRawParcelCallback> &rawCallback), (override));
     MOCK_METHOD(int32_t, StopHiddenCameraDetection, (const sptr<IRawParcelCallback> &rawCallback), (override));
     MOCK_METHOD(int32_t, KeepHiddenCameraDetection, (const sptr<IRawParcelCallback> &rawCallback), (override));
+    MOCK_METHOD1(int32_t, GetSlotIdBySimLabel, (SimLabel simlabel), (override));
 };
 } // namespace Telephony
 } // namespace OHOS
