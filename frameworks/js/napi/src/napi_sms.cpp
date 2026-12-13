@@ -323,7 +323,7 @@ static void NativeSendEmcRescueMessageCallBack(napi_env env, napi_status status,
         napi_value callback = nullptr;
         napi_get_reference_value(env, asyncContext->callbackRef, &callback);
         napi_value result = nullptr;
-        napi_status ret = napi_call_function(env, nullptr, std::size(callbackValue), callbackValue, &result);
+        napi_status ret = napi_call_function(env, nullptr, callback, std::size(callbackValue), callbackValue, &result);
         TELEPHONY_LOGI("NativeSendEmcRescueMessageCallBack callback result = %{public}d", ret);
         napi_delete_reference(env, asyncContext->callbackRef);
     } else if (asyncContext->deferred != nullptr) {
@@ -353,7 +353,7 @@ static napi_value SendEmcRescueMessage(napi_env env, napi_callback_info info)
 
     napi_get_cb_info(env, info, &parameterCount, parameter, &thisVar, &data);
 
-    if (!NapiSmsUtil::MatchEmergencyRescueMsgParameter(env, parameters, parameterCount)) {
+    if (!NapiSmsUtil::MatchEmergencyRescueMsgParameter(env, parameter, parameterCount)) {
         TELEPHONY_LOGE("SendEmcRescueMessage MatchParameter failed.");
         NapiUtil::ThrowParameterError(env);
         return nullptr;

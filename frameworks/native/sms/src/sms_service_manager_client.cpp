@@ -327,7 +327,7 @@ bool SmsServiceManagerClient::GetEncodeStringFunc(
     return false;
 }
 
-bool SmsServiceManagerClient::SendEmcRescueMessage(int32_t remoteId, std::string &message)
+int32_t SmsServiceManagerClient::SendEmcRescueMessage(int32_t remoteId, std::string &message)
 {
     if (InitSmsServiceProxy()) {
         std::lock_guard<std::mutex> lock(mmsMutex_);

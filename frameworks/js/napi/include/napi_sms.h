@@ -217,7 +217,7 @@ struct EmergRescueMsgAsyncContext : BaseContext {
     int32_t remoteId = 0;
     std::string message = "";
     int32_t result = -1;
-}
+};
 
 struct GetSmsSegmentsInfoContext : BaseContext {
     int32_t slotId = DEFAULT_SIM_SLOT_ID;

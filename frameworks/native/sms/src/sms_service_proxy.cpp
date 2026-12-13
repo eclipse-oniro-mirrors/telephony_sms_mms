@@ -838,7 +838,6 @@ int32_t SmsServiceProxy::SendEmcRescueMessage(int32_t remoteId, std::string &mes
 
     int32_t errCode = remote->SendRequest(
         static_cast<int32_t>(SmsServiceInterfaceCode::SEND_EMC_RESCUE_MESSAGE), dataParcel, replyParcel, option);
-    result = replyParcel.ReadBool();
     if (errCode != TELEPHONY_SUCCESS) {
         TELEPHONY_LOGE("SendEmcRescueMessage failed, errcode:%{public}d", errCode);
         return errCode;
