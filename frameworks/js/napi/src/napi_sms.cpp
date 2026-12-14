@@ -359,7 +359,7 @@ static napi_value SendEmcRescueMessage(napi_env env, napi_callback_info info)
         return nullptr;
     }
 
-    auto asyncContext = std::make_shared<EmergRescueMsgAsyncContext>().release();
+    auto asyncContext = std::make_unique<EmergRescueMsgAsyncContext>().release();
     if (asyncContext == nullptr) {
         TELEPHONY_LOGE("SendEmcRescueMessage is nullptr.");
         NapiUtil::ThrowParameterError(env);
