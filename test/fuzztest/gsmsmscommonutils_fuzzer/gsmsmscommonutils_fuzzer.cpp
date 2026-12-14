@@ -15,10 +15,13 @@
 
 #include "gsmsmscommonutils_fuzzer.h"
 
+#include <cstdint>
+#include <string>
+#include <fuzzer/FuzzedDataProvider.h>
+
 #include "gsm_sms_common_utils.h"
 #include "sms_pdu_buffer.h"
 #include "securec.h"
-#include "addsmstoken_fuzzer.h"
 
 using namespace OHOS::Telephony;
 namespace OHOS {
@@ -202,6 +205,24 @@ void TestUnpack7bitChar(const uint8_t *data, size_t size)
         return;
     }
     TestUnpack7bitCharWithData(utils, data, size);
+}
+
+// Decode-only branch: feed raw, possibly malformed packed bytes straight into the
+// decoder instead of reusing Pack7bitChar output. Decode input, declared data length
+// and fill bits are consumed independently from the fuzz data.
+void TestUnpack7bitCharIndependent(const uint8_t *data, size_t size)
+{
+    FuzzedDataProvider fdp(data, size);
+    uint8_t fillBits = fdp.ConsumeIntegralInRange<uint8_t>(0, MAX_FILL_BITS);
+    uint8_t dataLen = fdp.ConsumeIntegralInRange<uint8_t>(1, MAX_UNPACK_LEN - 1);
+    std::string packed = fdp.ConsumeRandomLengthString(size);
+
+    GsmSmsCommonUtils utils;
+    SmsReadBuffer readBuffer(packed);
+    uint8_t unpackBuf[MAX_UNPACK_LEN] = {0};
+    uint8_t dstIdx = 0;
+    bool ret = utils.Unpack7bitChar(readBuffer, dataLen, fillBits, unpackBuf, MAX_UNPACK_LEN, dstIdx);
+    (void)ret;
 }
 
 void TestUnpack7bitCharForMiddlePart(const uint8_t *data, size_t size)
@@ -436,6 +457,9 @@ void DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
     // Test Unpack7bitChar - GSM 7-bit decoding
     TestUnpack7bitChar(data, size);
 
+    // Test Unpack7bitChar with independently mutated decode input/length/fill bits
+    TestUnpack7bitCharIndependent(data, size);
+
     // Test Unpack7bitCharForMiddlePart - static method for address unpacking
     TestUnpack7bitCharForMiddlePart(data, size);
 
@@ -474,7 +498,6 @@ void DoSomethingInterestingWithMyAPI(const uint8_t *data, size_t size)
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
     /* Run your code on data */
-    OHOS::AddSmsTokenFuzzer token;
     OHOS::DoSomethingInterestingWithMyAPI(data, size);
     return 0;
 }

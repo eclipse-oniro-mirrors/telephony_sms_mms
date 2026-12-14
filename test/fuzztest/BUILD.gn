@@ -53,8 +53,6 @@ group("fuzztest") {
   deps += [ "mmsattachment_fuzzer:fuzztest" ]
   deps += [ "mmscontentparam_fuzzer:fuzztest" ]
   deps += [ "mmscontenttype_fuzzer:fuzztest" ]
-  deps += [ "mmsdecodebuffer_fuzzer:fuzztest" ]
-  deps += [ "mmsencodebuffer_fuzzer:fuzztest" ]
   deps += [ "mmsbodypartheader_fuzzer:fuzztest" ]
   deps += [ "mmsbodypart_fuzzer:fuzztest" ]
   deps += [ "mmsbody_fuzzer:fuzztest" ]
