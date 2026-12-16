@@ -22,6 +22,10 @@
 #include "sms_policy_utils.h"
 #include "telephony_log_wrapper.h"
 #include "iservice_registry.h"
+#include "want.h"
+#include "common_event.h"
+#include "common_event_manager.h"
+#include "telephony_permission.h"
 
 namespace OHOS {
 namespace Telephony {
@@ -33,6 +37,7 @@ static const std::string WAP_SEQ_NUMBER_TAG = "0003";
 constexpr static size_t WAP_SEQ_NUMBER_LEN = 10;
 const std::string STR_URI = "datashare:///com.ohos.smsmmsability/sms_mms/sms_subsection";
 const std::string EXT_URI = "datashare:///com.ohos.smsmmsability";
+constexpr const char *NEW_EMC_RESCUE_MESSAGE_EVENT = "usual.event.EMC_RESCUE_RECEIVE_MESSAGE";
 
 SmsReceiveHandler::SmsReceiveHandler(int32_t slotId) : TelEventHandler("SmsReceiveHandler"), slotId_(slotId)
 {
@@ -139,6 +144,10 @@ void SmsReceiveHandler::ProcessEvent(const AppExecFwk::InnerEvent::Pointer &even
             HandleReconnectEvent();
             break;
         }
+        case RadioEvent::RADIO_EMC_RESCUE_MSG_REPORT: {
+            HandleEmcRescueSmsEvent(event);
+            break;
+        }
 #ifdef BASE_POWER_IMPROVEMENT_FEATURE
         case SMS_EVENT_NEW_SMS_REPLY:
             HandleSmsReply();
@@ -148,6 +157,18 @@ void SmsReceiveHandler::ProcessEvent(const AppExecFwk::InnerEvent::Pointer &even
             TELEPHONY_LOGE("SmsReceiveHandler::ProcessEvent Unknown eventId %{public}d", eventId);
             break;
     }
+}
+
+void SmsReceiveHandler::HandleEmcRescueSmsEvent(const AppExecFwk::InnerEvent::Pointer &event)
+{
+    auto emcRescueMessage = event->GetSharedObject<EmcRescueMessage>();
+    if (emcRescueMessage != nullptr) {
+        TELEPHONY_LOGE("emcRescueMessage is null!");
+        return;
+    }
+    ApplyRunningLock();
+    PublicNewEmcRescueMessageCommonEvent(emcRescueMessage->remoteId, emcRescueMessage->message);
+    this->SendEvent(DELAY_RELEASE_RUNNING_LOCK_EVENT_ID, DELAY_REDUCE_RUNNING_LOCK_TIMEOUT_MS);
 }
 
 void SmsReceiveHandler::HandleSmsEvent(const AppExecFwk::InnerEvent::Pointer &event)
@@ -354,6 +375,25 @@ bool SmsReceiveHandler::CombineMultiPageMessage(const std::shared_ptr<SmsReceive
     }
     UpdateMultiPageMessage(indexer, pdus);
     return true;
+}
+
+void SmsReceiveHandler::PublicNewEmcRescueMessageCommonEvent(int32_t remoteId, const std::string &message)
+{
+    AAFwk::Want want;
+    want.SetAction(NEW_EMC_RESCUE_MESSAGE_EVENT);
+    EventFwk::CommonEventData data;
+    want.SetParam("l2Id", std::to_string(remoteId));
+    want.SetParam("message", message);
+    data.SetWant(want);
+    EventFwk::CommonEventPublishInfo publishInfo;
+    std::vector<std::string> permissions;
+    permissions.emplace_back(Permission::GET_TELEPHONY_STATE);
+    publishInfo.SetSubscriberPermissions(permissions);
+    bool result = EventFwk::CommonEventManager::PublishCommonEvent(data, publishInfo, nullptr);
+    if (result) {
+        SmsHiSysEvent::WriteSmsReceiveBehaviorEvent(slotId_, SmsMmsMessageType::EMC_RESCUE_MESSAGE);
+    }
+    TELEPHONY_LOGI("PublicNewEmcRescueMessageCommonEvent result: %{public}d", result);
 }
 
 void SmsReceiveHandler::UpdateMultiPageMessage(

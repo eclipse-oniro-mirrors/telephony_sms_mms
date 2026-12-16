@@ -86,7 +86,8 @@ bool GsmSmsReceiveHandler::RegisterHandler()
     }
 #endif // SMS_MMS_SATELLITE
     CoreManagerInner::GetInstance().RegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_GSM_SMS, nullptr);
-
+    CoreManagerInner::GetInstance().RegisterCoreNotify(slotId_, shared_from_this(),
+        RadioEvent::RADIO_EMC_RESCUE_MSG_REPORT, nullptr);
     return true;
 }
 
@@ -94,6 +95,8 @@ void GsmSmsReceiveHandler::UnRegisterHandler()
 {
     TELEPHONY_LOGI("SmsReceiveHandler::UnRegisterHandler::slotId= %{public}d", slotId_);
     CoreManagerInner::GetInstance().UnRegisterCoreNotify(slotId_, shared_from_this(), RadioEvent::RADIO_GSM_SMS);
+    CoreManagerInner::GetInstance().UnRegisterCoreNotify(slotId_, shared_from_this(),
+        RadioEvent::RADIO_EMC_RESCUE_MSG_REPORT);
 #ifdef SMS_MMS_SATELLITE
     auto &satelliteSmsClient = SatelliteSmsClient::GetInstance();
     if (satelliteSmsClient.GetSatelliteSupported() && satelliteCallback_ != nullptr) {

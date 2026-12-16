@@ -124,6 +124,11 @@ HWTEST_F(BranchSmsTest, SmsReceiveHandler_0001, Function | MediumTest | Level1)
     smsReceiveHandler->ProcessEvent(event);
     event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_CONNECTED, 1);
     smsReceiveHandler->ProcessEvent(event);
+    auto emcRescueMessage = std::make_shared<EmcRescueMessage>();
+    emcRescueMessage->remoteId = 0;
+    emcRescueMessage->message = TEXT_SMS_CONTENT;
+    event = AppExecFwk::InnerEvent::Get(RadioEvent::RADIO_EMC_RESCUE_MSG_REPORT, emcRescueMessage);
+    smsReceiveHandler->ProcessEvent(event);
     event = nullptr;
     smsReceiveHandler->ProcessEvent(event);
     std::shared_ptr<SmsReceiveIndexer> indexer = nullptr;
@@ -1850,6 +1855,8 @@ HWTEST_F(BranchSmsTest, SmsService_0002, Function | MediumTest | Level1)
     EXPECT_GE(smsService->CreateMessage(scAddr, specification, messages), TELEPHONY_ERR_SUCCESS);
     specification = "3gpp2";
     EXPECT_GE(smsService->CreateMessage(scAddr, specification, messages), TELEPHONY_ERR_SUCCESS);
+    int32_t remoteId = 0;
+    EXPECT_GE(smsService->SendEmcRescueMessage(remoteId, specification), TELEPHONY_ERR_SUCCESS);
 }
 
 /**
@@ -1980,6 +1987,8 @@ HWTEST_F(BranchSmsTest, SmsServiceManagerClient_0001, Function | MediumTest | Le
     Singleton<SmsServiceManagerClient>::GetInstance().GetBase64Encode(pdu, pdu);
     Singleton<SmsServiceManagerClient>::GetInstance().GetBase64Decode(pdu, pdu);
     Singleton<SmsServiceManagerClient>::GetInstance().GetEncodeStringFunc(pdu, 1, 1, pdu);
+    int32_t remoteId = 0;
+    Singleton<SmsServiceManagerClient>::GetInstance().SendEmcRescueMessage(remoteId, pdu);
 }
 
 /**

@@ -154,6 +154,11 @@ enum class SmsServiceInterfaceCode {
      * Request to get SMS short code type.
      */
     GET_SMS_SHORT_CODE_TYPE,
+
+    /**
+     * Send emergency rescue message.
+     */
+    SEND_EMC_RESCUE_MESSAGE,
 };
 } // namespace Telephony
 } // namespace OHOS

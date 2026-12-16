@@ -205,5 +205,10 @@ int32_t NapiSmsUtil::MatchSendMessageParameters(napi_env env, napi_value paramet
     }
     return MESSAGE_PARAMETER_NOT_MATCH;
 }
+
+bool NapiSmsUtil::MatchEmergencyRescueMsgParameter(napi_env env, napi_value parameters[], size_t parameterCount)
+{
+    return NapiUtil::MatchParameters(env, parameters, {napi_number, napi_string});
+}
 } // namespace Telephony
 } // namespace OHOS

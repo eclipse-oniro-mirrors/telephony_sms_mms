@@ -421,6 +421,15 @@ public:
     virtual int32_t DownloadMms(int32_t slotId, const std::u16string &mmsc, std::u16string &data,
         const std::u16string &ua, const std::u16string &uaprof) = 0;
 
+    /**
+     * @brief send emergency rescue short message
+     *
+     * @param remoteId Indicates the destination device id
+     * @param message Indicates emergency rescue short message
+     * @return Returns {@code 0} if send message success
+     */
+    virtual int32_t SendEmcRescueMessage(int32_t remoteId, std::string &message) = 0;
+
 public:
     DECLARE_INTERFACE_DESCRIPTOR(u"OHOS.Telephony.ISmsServiceInterface");
 };
